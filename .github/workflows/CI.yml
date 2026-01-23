@@ -1,0 +1,83 @@
+# This is a basic workflow to help you get started with Actions
+
+name: CI
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master" ]
+  workflow_dispatch:
+
+env:
+  SOLUTION_DIR: .
+  ROOT_CMAKE: .
+  BUILD_DIR: build
+
+jobs:
+  linux-config:
+    strategy:
+      matrix: [Release, Debug]
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Install clang, cmake and Ninja
+      run: sudo apt install clang-18 libc++-18-dev libc++abi-18-dev cmake ninja-build -y
+           
+    - name: Generate CMake build files
+      run: |
+            cmake \
+            -S ${{env.ROOT_CMAKE}} \
+            -B ${{env.BUILD_DIR}} \
+            -G Ninja \
+            -D CMAKE_CXX_COMPILER=clang++-18 \
+            -D CMAKE_CXX_FLAGS="-stdlib=libc++" \
+            -D CMAKE_EXE_LINKER_FLAGS="-stdlib=libc++" \
+            -D CMAKE_BUILD_TYPE=${{matrix.build_type}}
+
+    - name: Upload build artefacts for ${{matrix.build_type}} build
+      uses: actions/upload-artifact@v4
+      with:
+        name: CMakeBuildFiles${{matrix.build_type}}
+        path: ${{env.BUILD_DIR}}/
+        retention-days: 1
+
+  build_linux:
+    runs-on: ubuntu-24.04
+    needs: config_linux
+    strategy:
+      matrix:
+        build_type: [Debug, Release]
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install clang, cmake and Ninja
+      run: sudo apt install clang-18 libc++-18-dev libc++abi-18-dev cmake ninja-build -y
+
+    - name: Fetch CMakeBuildFiles${{matrix.build_type}}
+      uses: actions/download-artifact@v4
+      with:
+        name: CMakeBuildFiles${{matrix.build_type}}
+        path: ./${{env.BUILD_DIR}}
+    
+    - name: Build
+      run: cmake --build build
+      
+  windows-build:
+    strategy:
+      matrix:
+        build_type: [Release, Debug]
+    runs-on: windows-latest
+    steps:
+      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
+      - uses: actions/checkout@v4
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v1.0.2
+
+      - name: Build Windows ${{matrix.build_type}}
+        working-directory: ${{env.GITHUB_WORKSPACE}}
+        # Add additional options to the MSBuild command line here (like platform or verbosity level).
+        # See https://docs.microsoft.com/visualstudio/msbuild/msbuild-command-line-reference
+        run: msbuild /m /p:Configuration=${{ matrix.build_type }} ${{env.SOLUTION_DIR}}
