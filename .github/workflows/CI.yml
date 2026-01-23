@@ -15,9 +15,10 @@ env:
   BUILD_DIR: build
 
 jobs:
-  linux-config:
+  config_linux:
     strategy:
-      matrix: [Release, Debug]
+      matrix: 
+        build_type: [Release, Debug]
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v4
@@ -48,7 +49,7 @@ jobs:
     needs: config_linux
     strategy:
       matrix:
-        build_type: [Debug, Release]
+        build_type: [Release, Debug]
     steps:
     - uses: actions/checkout@v4
 
