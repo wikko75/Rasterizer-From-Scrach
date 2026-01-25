@@ -1,6 +1,6 @@
 #include <iostream>
 #include <cstring>
-#include "tgaimage.h"
+#include "TgaImage.h"
 #include <cstdint>
 #include <fstream>
 #include <string>
